@@ -74,6 +74,7 @@ Um instalador que **identifica sozinho** o seu notebook, o sistema e o tipo de l
 - 💾 **Lembra a última cor** e aplica automaticamente ao entrar no sistema
 - 😴 **Reaplica a cor ao voltar da suspensão** — a causa mais comum do "apagou de novo"
 - 🔐 **Sem senha a cada uso**: cria uma regra de permissão só para o controlador do teclado
+- 🚀 **Tecla G (Modo G)**: F9 ou Fn+F9 liga e desliga o desempenho máximo, em sincronia com o menu do sistema
 - 🩺 **Diagnóstico** com um comando, para relatar problemas
 - 🧹 **Desinstalador** que remove tudo o que foi criado
 
@@ -116,6 +117,25 @@ O instalador mostra o que encontrou e o que vai fazer antes de começar. Exemplo
 | `g15-teclado --diagnostico` | Mostra informações para relatar problemas |
 
 Cores prontas: azul, azul claro, ciano, roxo, rosa, vermelho, laranja, amarelo, verde, branco e "desligar luz".
+
+### 🚀 Modo G (desempenho máximo)
+
+No Windows, a tecla **G** (F9 ou Fn+F9) liga o desempenho máximo. No Linux, a partir do **kernel 6.13**, o driver `alienware-wmi` já aciona o Modo G do notebook quando o perfil **Alto desempenho** é escolhido. O que faltava era a tecla — e é isso que este projeto configura.
+
+Aperte a tecla **G** para ligar e aperte de novo para voltar ao perfil anterior. É o mesmo perfil do menu do sistema: mudar em um lugar muda no outro.
+
+| Comando | O que faz |
+|---|---|
+| `g15-modo-g` | Liga ou desliga (o mesmo que a tecla G) |
+| `g15-modo-g --ligar` | Liga o Modo G |
+| `g15-modo-g --desligar` | Volta ao perfil anterior |
+| `g15-modo-g --status` | Mostra o perfil, o suporte do kernel e a rotação das ventoinhas |
+
+- **Kernel anterior ao 6.13:** a tecla liga só o alto desempenho do sistema, sem o Modo G do notebook. Veja a sua versão com `uname -r`.
+- **GNOME e Zorin OS:** a tecla é configurada sozinha. **KDE e outros:** associe a tecla G ao comando `~/.local/bin/g15-modo-g` nas configurações de atalhos.
+- O Modo G aumenta o barulho das ventoinhas, a temperatura e o consumo. Use de preferência na tomada.
+
+> 🧪 **Recurso novo, ainda sem teste no notebook.** O G15 5511 está na lista do driver do kernel, mas [conte como foi](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues) no seu, com a saída de `g15-modo-g --status`.
 
 ### Desinstalar
 
@@ -196,6 +216,14 @@ A regra de permissão ainda não foi carregada. Reinicie o computador. Se persis
 O instalador não reconheceu o modelo. Se o seu notebook tem o controlador `187c:0550` (confira com `lsusb`), rode `bash install.sh --forcar`.
 </details>
 
+<details>
+<summary><b>A tecla G não faz nada</b></summary>
+
+1. Rode `g15-modo-g` no terminal. Se o perfil mudar, o problema é só a tecla: reinicie o computador e tente **F9** e **Fn+F9**.
+2. Rode `g15-modo-g --status` para ver se o kernel tem suporte e se o serviço de perfis está ativo.
+3. Se continuar, abra uma issue com o resultado de `g15-teclado --diagnostico`.
+</details>
+
 ## 🤝 Como contribuir
 
 Toda ajuda é bem-vinda, principalmente **relatos de outros modelos**:
@@ -228,11 +256,13 @@ cd dell-g15-keyboard-backlight-solution
 bash install.sh
 ```
 
-Tested on the G15 5511 (`187c:0550`) on both Windows 11 and Linux. Other `187c:0550` models should work; `187c:0551` (G15 5530+) is not supported yet. Reports and PRs are welcome — the interface is in Portuguese, translations are a great first contribution.
+It also makes the **G key** (F9 / Fn+F9) toggle **G-Mode**, in sync with the system power menu. This needs kernel 6.13+ (`alienware-wmi` driver) and has not been tested on real hardware yet, so reports are welcome.
+
+Keyboard backlight tested on the G15 5511 (`187c:0550`) on both Windows 11 and Linux. Other `187c:0550` models should work; `187c:0551` (G15 5530+) is not supported yet. Reports and PRs are welcome — the interface is in Portuguese, translations are a great first contribution.
 
 ## ⚠️ Aviso
 
-Projeto independente, sem vínculo com a Dell ou a Alienware. Use por sua conta e risco — ele só altera a luz do teclado e pode ser removido a qualquer momento (`uninstall.sh` no Linux, `desinstalar.bat` no Windows).
+Projeto independente, sem vínculo com a Dell ou a Alienware. Use por sua conta e risco — ele só altera a luz do teclado e, no Linux, o perfil de energia, e pode ser removido a qualquer momento (`uninstall.sh` no Linux, `desinstalar.bat` no Windows).
 
 ---
 

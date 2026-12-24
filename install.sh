@@ -12,6 +12,7 @@ CONTROLLER_REPO="https://github.com/Vescrity/G15kblight-cli"
 APP_DIR="$HOME/.local/share/g15-teclado"
 BIN_DIR="$HOME/.local/bin"
 UDEV_RULE="/etc/udev/rules.d/60-g15-teclado.rules"
+HWDB_REGRA="/etc/udev/hwdb.d/90-g15-modo-g.hwdb"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 SIM=0; FORCAR=0
@@ -40,7 +41,9 @@ echo "${AZ}╚══════════════════════
 echo
 
 [ "$EUID" -eq 0 ] && falha "Não rode com sudo. Rode como seu usuário: bash install.sh (a senha será pedida quando precisar)."
-[ -f "$SCRIPT_DIR/bin/g15-teclado" ] || falha "Arquivo bin/g15-teclado não encontrado. Rode o install.sh de dentro da pasta do projeto."
+for arq in g15-teclado g15-modo-g; do
+  [ -f "$SCRIPT_DIR/bin/$arq" ] || falha "Arquivo bin/$arq não encontrado. Rode o install.sh de dentro da pasta do projeto."
+done
 
 # ---------- 1. Notebook ----------
 passo "Identificando o notebook"
@@ -126,6 +129,7 @@ echo "O instalador vai:"
 echo "  • criar uma regra de permissão (udev) para não pedir senha a cada uso"
 echo "  • reaplicar a cor quando o notebook voltar da suspensão"
 echo "  • criar o atalho 'Cor do Teclado' e aplicar a cor ao iniciar a sessão"
+echo "  • fazer a tecla G (F9 ou Fn+F9) ligar e desligar o Modo G"
 if [ "$SIM" -eq 0 ]; then
   read -r -p "Continuar? [S/n] " resp
   [[ "${resp:-S}" =~ ^[SsYy]$ ]] || { echo "Cancelado."; exit 0; }
@@ -219,7 +223,65 @@ if [ -n "$AREA" ] && [ -d "$AREA" ] && [ "$AREA" != "$HOME" ]; then
   ok "Atalho na Área de Trabalho"
 fi
 
-# ---------- 10. Teste ----------
+# ---------- 10. Tecla G (Modo G) ----------
+passo "Configurando a tecla G (F9 ou Fn+F9)"
+install -m 755 "$SCRIPT_DIR/bin/g15-modo-g" "$BIN_DIR/g15-modo-g"
+ok "Comando instalado: $BIN_DIR/g15-modo-g"
+
+cat > "$HOME/.local/share/applications/g15-modo-g.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Modo G
+Name[en]=G-Mode
+Comment=Liga ou desliga o desempenho máximo do Dell G15
+Comment[en]=Toggle Dell G15 maximum performance
+Exec=$BIN_DIR/g15-modo-g
+Icon=power-profile-performance-symbolic
+Terminal=false
+Categories=Utility;Settings;HardwareSettings;
+Keywords=desempenho;performance;turbo;gmode;game shift;g15;
+EOF
+ok "Menu de aplicativos: 'Modo G'"
+
+# A tecla G envia o código 0x68, que muitas distros ainda não reconhecem.
+# "prog2" chega ao ambiente gráfico como XF86Launch2; o "!" simula o soltar da tecla.
+sudo mkdir -p "$(dirname "$HWDB_REGRA")"
+sudo tee "$HWDB_REGRA" >/dev/null <<'EOF'
+# Criado por g15-teclado: reconhece a tecla G (Modo G) dos notebooks Dell
+evdev:atkbd:dmi:bvn*:bvr*:bd*:svnDell*:pn*:*
+ KEYBOARD_KEY_68=!prog2
+EOF
+if sudo systemd-hwdb update && sudo udevadm trigger --subsystem-match=input --action=change; then
+  ok "Tecla G reconhecida pelo sistema"
+else
+  aviso "Não foi possível ativar a tecla agora. Reinicie o computador."
+fi
+
+ATALHO_ESQUEMA="org.gnome.settings-daemon.plugins.media-keys"
+ATALHO_CAMINHO="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/g15-modo-g/"
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]] &&
+   LISTA=$(gsettings get "$ATALHO_ESQUEMA" custom-keybindings 2>/dev/null); then
+  case "$LISTA" in
+    *"$ATALHO_CAMINHO"*) NOVA="$LISTA" ;;
+    "@as []"|"[]")       NOVA="['$ATALHO_CAMINHO']" ;;
+    *)                   NOVA="${LISTA%]}, '$ATALHO_CAMINHO']" ;;
+  esac
+  ATALHO="$ATALHO_ESQUEMA.custom-keybinding:$ATALHO_CAMINHO"
+  if gsettings set "$ATALHO" name "Modo G" &&
+     gsettings set "$ATALHO" command "$BIN_DIR/g15-modo-g" &&
+     gsettings set "$ATALHO" binding "XF86Launch2" &&
+     gsettings set "$ATALHO_ESQUEMA" custom-keybindings "$NOVA"; then
+    ok "Tecla G liga e desliga o Modo G"
+  else
+    aviso "Não foi possível criar o atalho. Associe a tecla G ao comando: $BIN_DIR/g15-modo-g"
+  fi
+else
+  aviso "Nas configurações de atalhos do seu ambiente, associe a tecla G ao comando:"
+  aviso "$BIN_DIR/g15-modo-g"
+fi
+"$BIN_DIR/g15-modo-g" --status | sed 's/^/    /' || true
+
+# ---------- 11. Teste ----------
 passo "Acendendo o teclado"
 if "$BIN_DIR/g15-teclado" --auto; then
   ok "Teclado aceso!"
@@ -232,6 +294,7 @@ echo
 echo "${VD}Instalação concluída.${RS}"
 echo "  • Abra ${NG}Cor do Teclado${RS} no menu para escolher a cor"
 echo "  • No terminal: ${NG}g15-teclado --cor 0x00AAFF${RS}"
+echo "  • Desempenho máximo: tecla ${NG}G${RS} (F9 ou Fn+F9) ou ${NG}g15-modo-g${RS}"
 echo "  • Para remover: ${NG}bash uninstall.sh${RS}"
 echo
 echo "Feito por Gil Lemos · ${AZ}https://gillemosai.com${RS}"

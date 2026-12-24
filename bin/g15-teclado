@@ -211,6 +211,11 @@ diagnostico() {
   echo "Última cor:  $(cat "$CONF_COR" 2>/dev/null || echo 'nenhuma')"
   echo "Controlador: $([ -f "$CONTROLLER" ] && echo "instalado" || echo "NÃO instalado")"
   echo "Regra udev:  $([ -f /etc/udev/rules.d/60-g15-teclado.rules ] && echo "instalada" || echo "NÃO instalada")"
+  echo "Tecla G:     $([ -f /etc/udev/hwdb.d/90-g15-modo-g.hwdb ] && echo "configurada" || echo "NÃO configurada")"
+  local modo_g
+  modo_g="$(dirname "$0")/g15-modo-g"
+  [ -x "$modo_g" ] && "$modo_g" --status
+  return 0
 }
 
 ajuda() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }

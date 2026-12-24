@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# g15-modo-g — liga e desliga o Modo G (desempenho máximo) do Dell G15 no Linux
+# Projeto: https://github.com/gillemosai/dell-g15-keyboard-backlight-solution
+#
+# Uso:
+#   g15-modo-g              alterna: liga se estiver desligado, desliga se estiver ligado
+#   g15-modo-g --ligar      liga o Modo G
+#   g15-modo-g --desligar   volta ao perfil de energia que estava antes
+#   g15-modo-g --status     mostra o perfil atual, o suporte do kernel e as ventoinhas
+#   g15-modo-g --ajuda      mostra esta ajuda
+
+# Como funciona: a partir do kernel 6.13, o driver alienware-wmi aciona o Modo G
+# do notebook quando o perfil de energia "performance" é escolhido. Este comando
+# troca esse perfil pelo mesmo serviço que o menu do sistema usa, então a tecla
+# e o menu ficam sempre sincronizados e não é preciso senha.
+
+set -u
+
+SYS="${G15_SYS:-/sys}"              # só muda nos testes
+KERNEL="${G15_KERNEL:-$(uname -r)}" # só muda nos testes
+CONF_DIR="$HOME/.config/g15-teclado"
+CONF_ANTERIOR="$CONF_DIR/perfil-anterior"
+PERFIL_ACPI="$SYS/firmware/acpi/platform_profile"
+SERVICO=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
+
+mkdir -p "$CONF_DIR" 2>/dev/null
+
+avisar() {
+  echo "$1"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -i power-profile-performance-symbolic "Modo G" "$1" 2>/dev/null &
+  fi
+}
+
+# ---- Perfil de energia ----
+perfil_do_servico() {
+  # A resposta vem no formato: s "balanced"
+  busctl --system get-property "${SERVICO[@]}" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'
+}
+
+ler_perfil() {
+  local p
+  p=$(perfil_do_servico)
+  [ -n "$p" ] || p=$(cat "$PERFIL_ACPI" 2>/dev/null)
+  echo "$p"
+}
+
+definir_perfil() {
+  if [ -n "$(perfil_do_servico)" ]; then
+    busctl --system set-property "${SERVICO[@]}" s "$1" 2>/dev/null
+  elif [ -e "$PERFIL_ACPI" ]; then
+    # Sem o serviço de perfis de energia: grava direto no kernel
+    { echo "$1" > "$PERFIL_ACPI"; } 2>/dev/null && return 0
+    # shellcheck disable=SC2016
+    pkexec sh -c 'echo "$1" > "$2"' sh "$1" "$PERFIL_ACPI"
+  else
+    return 1
+  fi
+}
+
+# ---- O kernel aciona o Modo G de verdade? ----
+kernel_minimo() { [ "$(printf '%s\n%s\n' "$1" "$KERNEL" | sort -V | head -1)" = "$1" ]; }
+
+tem_modo_g() {
+  local d
+  # Kernel 6.14+: o driver aparece com nome próprio
+  for d in "$SYS"/class/platform-profile/*; do
+    if [ "$(cat "$d/name" 2>/dev/null)" = "alienware-wmi" ]; then
+      grep -qw performance "$d/choices" 2>/dev/null
+      return
+    fi
+  done
+  # Se há perfis com nome e nenhum é do alienware-wmi, não há Modo G
+  [ -d "$SYS/class/platform-profile" ] && return 1
+  # Kernel 6.13: só existe o arquivo geral, sem o nome do driver
+  kernel_minimo 6.13 && [ -d "$SYS/module/alienware_wmi" ] &&
+    grep -qw performance "${PERFIL_ACPI}_choices" 2>/dev/null
+}
+
+# ---- Ações ----
+ligar() {
+  local atual
+  atual=$(ler_perfil)
+  if [ "$atual" != "performance" ]; then
+    if ! definir_perfil performance || [ "$(ler_perfil)" != "performance" ]; then
+      avisar "Não foi possível ligar. Rode 'g15-modo-g --status' para ver o motivo."
+      return 1
+    fi
+    echo "${atual:-balanced}" > "$CONF_ANTERIOR"
+  fi
+  if tem_modo_g; then
+    avisar "Modo G LIGADO: desempenho máximo"
+  else
+    avisar "Alto desempenho ligado, mas este kernel ($KERNEL) não aciona o Modo G do notebook. É preciso o 6.13 ou mais novo."
+  fi
+}
+
+desligar() {
+  local anterior
+  if [ "$(ler_perfil)" = "performance" ]; then
+    anterior=$(cat "$CONF_ANTERIOR" 2>/dev/null)
+    if ! definir_perfil "${anterior:-balanced}" && ! definir_perfil balanced; then
+      avisar "Não foi possível desligar. Rode 'g15-modo-g --status' para ver o motivo."
+      return 1
+    fi
+  fi
+  avisar "Modo G desligado (perfil: $(ler_perfil))"
+}
+
+status() {
+  local perfil servico d f achou=0
+  perfil=$(ler_perfil)
+  servico=$(perfil_do_servico)
+  echo "Perfil de energia:   ${perfil:-nenhum encontrado}"
+  echo "Serviço de perfis:   $([ -n "$servico" ] && echo "ativo" || echo "não encontrado (instale power-profiles-daemon)")"
+  if tem_modo_g; then
+    echo "Modo G no kernel:    suportado ($KERNEL)"
+    echo "Modo G:              $([ "$perfil" = "performance" ] && echo "LIGADO" || echo "desligado")"
+  else
+    echo "Modo G no kernel:    NÃO disponível ($KERNEL; é preciso 6.13+ com o driver alienware-wmi)"
+  fi
+  for d in "$SYS"/class/platform-profile/*; do
+    [ -f "$d/name" ] || continue
+    echo "Driver:              $(cat "$d/name") = $(cat "$d/profile" 2>/dev/null) [$(cat "$d/choices" 2>/dev/null)]"
+  done
+  for d in "$SYS"/class/hwmon/*; do
+    case "$(cat "$d/name" 2>/dev/null)" in
+      alienware_wmi|dell_smm) ;;
+      *) continue ;;
+    esac
+    for f in "$d"/fan*_input; do
+      [ -f "$f" ] || continue
+      echo "Ventoinha:           $(cat "${f%_input}_label" 2>/dev/null || basename "$f" _input) $(cat "$f" 2>/dev/null) RPM"
+      achou=1
+    done
+    [ "$achou" -eq 1 ] && break
+  done
+  return 0
+}
+
+ajuda() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# ---- Programa principal ----
+case "${1:-}" in
+  ""|--alternar)
+    if [ "$(ler_perfil)" = "performance" ]; then desligar; else ligar; fi
+    ;;
+  --ligar)          ligar ;;
+  --desligar)       desligar ;;
+  --status)         status ;;
+  --ajuda|-h|--help) ajuda ;;
+  *) echo "Opção desconhecida: $1"; ajuda; exit 1 ;;
+esac
