@@ -7,16 +7,24 @@ Usa o mesmo protocolo do projeto Linux (baseado em Dell-G-Series-Controller /
 G15kblight-cli, licença GPL-3.0). As cores ficam gravadas na memória do próprio
 teclado, então não precisa deixar nada rodando em segundo plano.
 
+A tecla G (Modo G) é opcional e fica no G15-ModoG.exe, um programa separado que
+roda em segundo plano. Este app só manda pedidos para ele.
+
 Uso:
     python g15_teclado_windows.py                 -> abre a janela de cores
     python g15_teclado_windows.py --cor 0x00AAFF  -> aplica uma cor (0xRRGGBB)
     python g15_teclado_windows.py --acender       -> branco
     python g15_teclado_windows.py --desligar      -> apaga a luz
+    python g15_teclado_windows.py --modo-g alternar  -> liga/desliga o Modo G
+                       (ou: ligar, desligar, status, instalar, desinstalar)
     python g15_teclado_windows.py --diagnostico   -> testa os métodos de comunicação
     python g15_teclado_windows.py --metodo 2 --acender  -> força um método (1 a 4)
     python g15_teclado_windows.py --simular --cor 0xFF0000  -> só mostra os pacotes
 """
 import argparse
+import ctypes
+import os
+import subprocess
 import sys
 import time
 
@@ -210,6 +218,79 @@ class Teclado:
         return tuple(resp[3:6]) if len(resp) >= 6 else None
 
 
+class ModoG:
+    """Conversa com o G15-ModoG.exe (veja G15-ModoG.cs) por mensagens do Windows."""
+    TITULO = "G15-ModoG"
+    ESTADO, ROTACAO_1, ROTACAO_2 = 0, 1, 2
+    ALTERNAR, LIGAR, DESLIGAR, SEM_ANIMACOES, COM_ANIMACOES, MEDIR_ROTACAO = 10, 11, 12, 13, 14, 15
+
+    def __init__(self):
+        from ctypes import wintypes as w
+        u = ctypes.WinDLL("user32")
+        u.FindWindowW.argtypes, u.FindWindowW.restype = [w.LPCWSTR, w.LPCWSTR], w.HWND
+        u.SendMessageTimeoutW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT,
+                                          ctypes.POINTER(ctypes.c_size_t)]
+        self._u = u
+        self._msg = u.RegisterWindowMessageW("G15-ModoG-Pedido")
+
+    def pedir(self, pedido):
+        """Devolve a resposta, ou 0 se o programa não estiver aberto."""
+        janela_oculta = self._u.FindWindowW(None, self.TITULO)
+        if not janela_oculta:
+            return 0
+        r = ctypes.c_size_t(0)
+        self._u.SendMessageTimeoutW(janela_oculta, self._msg, pedido, 0, 2, 1000, ctypes.byref(r))
+        return r.value
+
+    def estado(self):
+        """None se não estiver aberto; senão (ligado, sem_animacoes)."""
+        r = self.pedir(self.ESTADO)
+        return (bool(r & 2), bool(r & 4)) if r else None
+
+    def rotacoes(self):
+        self.pedir(self.MEDIR_ROTACAO)
+        time.sleep(0.5)
+        return self.pedir(self.ROTACAO_1), self.pedir(self.ROTACAO_2)
+
+    @staticmethod
+    def programa():
+        """Caminho do G15-ModoG.exe: junto do app (ou dentro do .exe) ou já instalado."""
+        aqui = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        instalado = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "G15-ModoG")
+        for pasta in (aqui, instalado):
+            exe = os.path.join(pasta, "G15-ModoG.exe")
+            if os.path.isfile(exe):
+                return exe
+        return None
+
+    def instalar(self, remover=False):
+        """Abre o instalador, que pede permissão de administrador. Devolve o processo."""
+        exe = self.programa()
+        if not exe:
+            raise FileNotFoundError("Falta o G15-ModoG.exe. Rode o compilar-modo-g.bat e tente de novo.")
+        return subprocess.Popen([exe, "--desinstalar" if remover else "--instalar"])
+
+
+def comando_modo_g(acao):
+    m = ModoG()
+    if acao in ("instalar", "desinstalar"):
+        try:
+            r = m.instalar(remover=acao == "desinstalar").wait()
+        except FileNotFoundError as e:
+            sys.exit(str(e))
+        sys.exit({0: 0, 2: "Permissão de administrador negada; nada mudou."}.get(r, "Não deu certo."))
+    if m.estado() is None:
+        sys.exit("A tecla G não está ativada. Rode:  python g15_teclado_windows.py --modo-g instalar")
+    pedidos = {"alternar": m.ALTERNAR, "ligar": m.LIGAR, "desligar": m.DESLIGAR}
+    if acao in pedidos:
+        m.pedir(pedidos[acao])
+        time.sleep(1)
+    ligado, sem_animacoes = m.estado() or (False, False)
+    print("Modo G:", "LIGADO" if ligado else "desligado")
+    print("Desligar animações no Modo G:", "sim" if sem_animacoes else "não")
+    print("Ventoinhas: {} e {} RPM".format(*m.rotacoes()))
+
+
 def hex_cor(texto):
     v = int(texto, 16)
     return (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF
@@ -256,7 +337,69 @@ def janela(metodo=None):
         row=3, column=0, columnspan=3, pady=8)
     tk.Button(raiz, text="Desligar luz", width=24, command=lambda: aplica(0)).grid(
         row=3, column=2, columnspan=3, pady=8)
+    painel_modo_g(raiz).grid(row=4, column=0, columnspan=5, sticky="ew", padx=12, pady=(4, 12))
     raiz.mainloop()
+
+
+def painel_modo_g(raiz):
+    import tkinter as tk
+    from tkinter import messagebox
+
+    m = ModoG()
+    quadro = tk.LabelFrame(raiz, text="Modo G (desempenho máximo)", font=("Segoe UI", 10, "bold"),
+                           padx=10, pady=8)
+    quadro.columnconfigure(0, weight=1)
+    situacao = tk.Label(quadro, anchor="w", justify="left")
+    situacao.grid(row=0, column=0, sticky="w")
+    botao = tk.Button(quadro, width=18)
+    botao.grid(row=0, column=1, sticky="e")
+    sem_animacoes = tk.BooleanVar()
+    opcao = tk.Checkbutton(quadro, text="Desligar animações do Windows no Modo G", variable=sem_animacoes,
+                           command=lambda: m.pedir(m.SEM_ANIMACOES if sem_animacoes.get() else m.COM_ANIMACOES))
+    remover = tk.Button(quadro, text="Desativar a tecla G", relief="flat", fg="#555555", cursor="hand2")
+    processo = None
+
+    def instalador(tirar):
+        nonlocal processo
+        try:
+            processo = m.instalar(remover=tirar)
+        except OSError as e:
+            messagebox.showerror("Modo G", str(e))
+
+    def tirar():
+        if messagebox.askyesno("Modo G", "Desativar a tecla G e remover o programa do Modo G?"):
+            instalador(True)
+
+    remover.config(command=tirar)
+
+    def atualizar():
+        nonlocal processo
+        if processo is not None and processo.poll() is not None:
+            processo = None  # se deu erro, o próprio instalador já mostrou o motivo
+        estado = m.estado()
+        if processo is not None:
+            situacao.config(text="Aguardando a permissão do Windows…", fg="#555555")
+            botao.config(state="disabled")
+        elif estado is None:
+            situacao.config(text="A tecla G não está ativada.", fg="#555555")
+            botao.config(text="Ativar a tecla G", state="normal", command=lambda: instalador(False))
+        else:
+            ligado, animacoes_desligadas = estado
+            situacao.config(text="LIGADO" if ligado else "Desligado (use a tecla G ou o botão)",
+                            fg="#c0341d" if ligado else "#333333")
+            botao.config(text="Desligar Modo G" if ligado else "Ligar Modo G", state="normal",
+                         command=lambda: m.pedir(m.DESLIGAR if ligado else m.LIGAR))
+            sem_animacoes.set(animacoes_desligadas)
+        if estado is None or processo is not None:
+            opcao.grid_remove()
+            remover.grid_remove()
+        else:
+            opcao.grid(row=1, column=0, sticky="w", pady=(6, 0))
+            remover.grid(row=1, column=1, sticky="e", pady=(6, 0))
+        raiz.after(400, atualizar)
+
+    atualizar()
+    return quadro
 
 
 def main():
@@ -264,10 +407,16 @@ def main():
     p.add_argument("--cor", type=hex_cor, help="cor no formato 0xRRGGBB")
     p.add_argument("--acender", action="store_true", help="liga em branco")
     p.add_argument("--desligar", action="store_true", help="apaga a luz")
+    p.add_argument("--modo-g", choices=("alternar", "ligar", "desligar", "status", "instalar", "desinstalar"),
+                   help="controla o Modo G (desempenho máximo)")
     p.add_argument("--diagnostico", action="store_true", help="testa os métodos de comunicação")
     p.add_argument("--metodo", type=int, choices=(1, 2, 3, 4), help="força um método de comunicação")
     p.add_argument("--simular", action="store_true", help="só imprime os pacotes, não envia")
     a = p.parse_args()
+
+    if a.modo_g:
+        comando_modo_g(a.modo_g)
+        return
 
     if a.diagnostico:
         try:

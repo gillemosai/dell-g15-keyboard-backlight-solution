@@ -1,0 +1,6 @@
+# Gerados ao compilar
+windows/G15-ModoG.exe
+__pycache__/
+build/
+dist/
+*.spec

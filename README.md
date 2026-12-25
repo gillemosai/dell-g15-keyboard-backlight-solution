@@ -2,7 +2,7 @@
 
 # ⌨️ dell-g15-keyboard-backlight-solution
 
-**A luz do teclado do seu Dell G15 apagou — no Windows ou no Linux? Este projeto acende de volta e deixa você escolher a cor com um clique.**
+**A luz do teclado do seu Dell G15 apagou — no Windows ou no Linux? Este projeto acende de volta e deixa você escolher a cor com um clique. E a tecla G volta a ligar o Modo G.**
 
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)](#-windows)
@@ -45,7 +45,7 @@ Testado no **Dell G15 5511** com **Windows 11**.
 
 **1.** Baixe este repositório (botão **Code > Download ZIP**) e extraia a pasta.
 
-**2.** Abra a pasta `windows` e dê dois cliques em **`instalar.bat`**. Ele instala a biblioteca necessária (`hidapi`) e cria o atalho **Cor do Teclado** na Área de Trabalho.
+**2.** Abra a pasta `windows` e dê dois cliques em **`instalar.bat`**. Ele instala a biblioteca necessária (`hidapi`), cria o atalho **Cor do Teclado** na Área de Trabalho e pergunta se você quer ativar a tecla G.
 
 > Precisa do [Python 3](https://www.python.org/downloads/) instalado (marque **Add Python to PATH** na instalação). Se não tiver, o `instalar.bat` avisa e abre a página de download.
 
@@ -59,11 +59,30 @@ Testado no **Dell G15 5511** com **Windows 11**.
 | `python g15_teclado_windows.py --cor 0x00AAFF` | Aplica uma cor (formato `0xRRGGBB`) |
 | `python g15_teclado_windows.py --acender` | Liga em branco |
 | `python g15_teclado_windows.py --desligar` | Apaga a luz |
+| `python g15_teclado_windows.py --modo-g alternar` | Liga ou desliga o Modo G (também: `ligar`, `desligar`, `status`) |
 | `python g15_teclado_windows.py --diagnostico` | Testa a comunicação e mostra informações para relatar problemas |
 
-Para remover o atalho, use `desinstalar.bat`.
+Para remover o atalho e a tecla G, use `desinstalar.bat`.
 
 > **Se o AWCC atualizar e a luz apagar de novo,** é só abrir o atalho e escolher a cor outra vez.
+
+### 🚀 Modo G no Windows (tecla G)
+
+Faz a tecla **G** (F9, sem Fn) funcionar **sem o Alienware Command Center**. Abra **Cor do Teclado**, clique em **Ativar a tecla G** e autorize no aviso do Windows. É só uma vez: depois ele inicia com o Windows, com um ícone "G" perto do relógio.
+
+Ao apertar a tecla G (ou o botão na janela):
+
+- 🌀 **Liga o Modo G do notebook:** as ventoinhas aceleram. No G15 5511, foram de cerca de 2.100/2.400 para 4.400/4.700 RPM
+- ⚡ **Põe a energia do Windows em "Melhor desempenho"**, quando está na tomada
+- 🎞️ **Desliga animações e transparência**, só se você marcar essa opção
+
+Aperte de novo e tudo volta como estava antes.
+
+> **O que esperar:** o ganho certo é de **refrigeração**. Num teste só de processador (i7-11800H, 55 segundos com todos os núcleos ocupados), a velocidade ficou praticamente igual com e sem o Modo G, com diferença de cerca de 2%. Em jogos, com processador e placa de vídeo esquentando juntos, ainda não medimos.
+
+> **Como funciona:** o Windows só libera os comandos do Modo G para administradores. Por isso um programa pequeno ([código](windows/G15-ModoG.cs)) fica em `Arquivos de Programas` e roda em segundo plano. Ele recebe só a tecla G e não lê mais nada do teclado. Para remover, clique em **Desativar a tecla G** na janela.
+
+> O botão aparece no `.exe` a partir da versão **1.1.0**. Se a sua versão for anterior, use a Opção 2.
 
 ## 🐧 Linux
 
@@ -118,9 +137,9 @@ O instalador mostra o que encontrou e o que vai fazer antes de começar. Exemplo
 
 Cores prontas: azul, azul claro, ciano, roxo, rosa, vermelho, laranja, amarelo, verde, branco e "desligar luz".
 
-### 🚀 Modo G (desempenho máximo)
+### 🚀 Modo G no Linux (tecla G)
 
-No Windows, a tecla **G** (F9 ou Fn+F9) liga o desempenho máximo. No Linux, a partir do **kernel 6.13**, o driver `alienware-wmi` já aciona o Modo G do notebook quando o perfil **Alto desempenho** é escolhido. O que faltava era a tecla — e é isso que este projeto configura.
+A partir do **kernel 6.13**, o driver `alienware-wmi` já aciona o Modo G do notebook quando o perfil **Alto desempenho** é escolhido. O que faltava era a tecla — e é isso que este projeto configura.
 
 Aperte a tecla **G** para ligar e aperte de novo para voltar ao perfil anterior. É o mesmo perfil do menu do sistema: mudar em um lugar muda no outro.
 
@@ -135,7 +154,7 @@ Aperte a tecla **G** para ligar e aperte de novo para voltar ao perfil anterior.
 - **GNOME e Zorin OS:** a tecla é configurada sozinha. **KDE e outros:** associe a tecla G ao comando `~/.local/bin/g15-modo-g` nas configurações de atalhos.
 - O Modo G aumenta o barulho das ventoinhas, a temperatura e o consumo. Use de preferência na tomada.
 
-> 🧪 **Recurso novo, ainda sem teste no notebook.** O G15 5511 está na lista do driver do kernel, mas [conte como foi](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues) no seu, com a saída de `g15-modo-g --status`.
+> 🧪 **Recurso novo no Linux, ainda sem teste no notebook.** O G15 5511 está na lista do driver do kernel, mas [conte como foi](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues) no seu, com a saída de `g15-modo-g --status`.
 
 ### Desinstalar
 
@@ -159,6 +178,8 @@ bash uninstall.sh
 **Ambientes gráficos (Linux):** GNOME/Zorin (janela via `zenity`) · KDE Plasma (janela via `kdialog`) · sem interface gráfica (menu no terminal).
 
 > A placa de vídeo (NVIDIA, AMD ou Intel) **não interfere** na luz do teclado. O instalador do Linux mostra qual é a sua só para ajudar no diagnóstico.
+
+**Modo G:** testado no G15 5511 com Windows 11. No Linux, precisa do kernel 6.13 ou mais novo e ainda não foi testado. Outros Dell da linha G podem funcionar.
 
 Não sabe qual controlador você tem? No Linux, rode `lsusb | grep 187c`. No Windows, rode `python g15_teclado_windows.py --diagnostico`: se aparecer `pid=0550`, é este.
 
@@ -188,6 +209,12 @@ Rode `python g15_teclado_windows.py --diagnostico`. O script testa os métodos d
 <summary><b>"python" não é reconhecido</b></summary>
 
 O Python não está instalado ou não está no PATH. Reinstale marcando **Add Python to PATH**.
+</details>
+
+<details>
+<summary><b>A tecla G não faz nada</b></summary>
+
+Confira se o ícone "G" aparece perto do relógio. Se não aparecer, abra **Cor do Teclado** e clique em **Ativar a tecla G**. Se aparecer o aviso de que a tecla está em uso, feche o Alienware Command Center. O registro fica em `C:\Program Files\G15-ModoG\G15-ModoG.log`: inclua ele na [issue](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues/new?template=relatar-problema.md).
 </details>
 
 ### Linux
@@ -240,13 +267,15 @@ Pull requests com suporte a novos modelos, distribuições ou traduções també
 
 **Windows:** o app em `windows/` reimplementa o mesmo protocolo do controlador `187c:0550` em Python (via [hidapi](https://pypi.org/project/hidapi/)), a partir do trabalho desses projetos. Por ser baseado em código GPL-3.0, o arquivo `windows/g15_teclado_windows.py` deve ser tratado como GPL-3.0.
 
+**Modo G:** os comandos do notebook seguem a [documentação do driver `alienware-wmi`](https://docs.kernel.org/wmi/devices/alienware-wmi.html) do kernel Linux.
+
 Este projeto adiciona a detecção automática, o instalador multi-distro, o seletor de cores, a persistência após suspensão, o desinstalador e a versão para Windows.
 
 ## 🌎 English
 
 **Dell G15 keyboard backlight not working — on Windows or Linux?** This project talks directly to the keyboard's controller chip (`187c:0550`), without depending on Alienware Command Center. The color is stored in the keyboard itself, so it survives reboots.
 
-**Windows 11:** download [G15-Teclado.exe](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/releases/latest/download/G15-Teclado.exe) (if SmartScreen warns, click *More info > Run anyway* — the exe is unsigned), or download the repo, run `windows/instalar.bat` (needs Python 3), close Alienware Command Center and open the **Cor do Teclado** shortcut. Or from PowerShell: `python windows/g15_teclado_windows.py --cor 0x00AAFF`. Use `--diagnostico` if the light does not turn on.
+**Windows 11:** download [G15-Teclado.exe](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/releases/latest/download/G15-Teclado.exe) (if SmartScreen warns, click *More info > Run anyway* — the exe is unsigned), or download the repo, run `windows/instalar.bat` (needs Python 3), close Alienware Command Center and open the **Cor do Teclado** shortcut. Or from PowerShell: `python windows/g15_teclado_windows.py --cor 0x00AAFF`. Use `--diagnostico` if the light does not turn on. Click **Ativar a tecla G** to make the **G key** toggle **G-Mode** (fans and Windows power mode at maximum) without Alienware Command Center. Tested on the G15 5511.
 
 **Linux:** auto-detects your model, distro and backlight controller, installs everything needed and adds a **"Keyboard Color"** app with a color picker. It re-applies your color on login and after suspend, and works without asking for your password each time.
 
@@ -262,7 +291,7 @@ Keyboard backlight tested on the G15 5511 (`187c:0550`) on both Windows 11 and L
 
 ## ⚠️ Aviso
 
-Projeto independente, sem vínculo com a Dell ou a Alienware. Use por sua conta e risco — ele só altera a luz do teclado e, no Linux, o perfil de energia, e pode ser removido a qualquer momento (`uninstall.sh` no Linux, `desinstalar.bat` no Windows).
+Projeto independente, sem vínculo com a Dell ou a Alienware. Use por sua conta e risco — ele só altera a luz do teclado e o que o Modo G usa (perfil do notebook, energia e, se você escolher, animações do Windows), e pode ser removido a qualquer momento (`uninstall.sh` no Linux, `desinstalar.bat` no Windows).
 
 ---
 
