@@ -5,7 +5,9 @@ set -u
 [ "$EUID" -eq 0 ] && { echo "Não rode com sudo. Rode: bash uninstall.sh"; exit 1; }
 
 echo "==> Removendo g15-teclado"
-rm -f  "$HOME/.local/bin/g15-teclado" "$HOME/.local/bin/g15-modo-g"
+[ -x "$HOME/.local/bin/g15-teclas" ] && "$HOME/.local/bin/g15-teclas" --parar
+rm -f  "$HOME/.local/bin/g15-teclado" "$HOME/.local/bin/g15-modo-g" "$HOME/.local/bin/g15-teclas"
+rm -f  "$HOME/.local/share/applications/g15-teclas.desktop"
 rm -f  "$HOME/.local/share/applications/g15-modo-g.desktop"
 rm -rf "$HOME/.local/share/g15-teclado"
 rm -rf "$HOME/.config/g15-teclado"
@@ -29,7 +31,8 @@ sudo rm -f /etc/udev/rules.d/60-g15-teclado.rules \
            /etc/udev/hwdb.d/90-g15-modo-g.hwdb \
            /usr/lib/systemd/system-sleep/g15-teclado \
            /lib/systemd/system-sleep/g15-teclado
+sudo rm -rf /usr/local/lib/g15-teclado
 sudo systemd-hwdb update 2>/dev/null
 sudo udevadm control --reload-rules 2>/dev/null
 
-echo "Pronto. As dependências (pyusb, git, zenity) foram mantidas."
+echo "Pronto. As dependências (pyusb, tkinter, git, zenity) foram mantidas."

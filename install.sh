@@ -13,6 +13,7 @@ APP_DIR="$HOME/.local/share/g15-teclado"
 BIN_DIR="$HOME/.local/bin"
 UDEV_RULE="/etc/udev/rules.d/60-g15-teclado.rules"
 HWDB_REGRA="/etc/udev/hwdb.d/90-g15-modo-g.hwdb"
+LEITOR_TECLAS="/usr/local/lib/g15-teclado/g15-ler-teclas"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 SIM=0; FORCAR=0
@@ -41,8 +42,8 @@ echo "${AZ}╚══════════════════════
 echo
 
 [ "$EUID" -eq 0 ] && falha "Não rode com sudo. Rode como seu usuário: bash install.sh (a senha será pedida quando precisar)."
-for arq in g15-teclado g15-modo-g; do
-  [ -f "$SCRIPT_DIR/bin/$arq" ] || falha "Arquivo bin/$arq não encontrado. Rode o install.sh de dentro da pasta do projeto."
+for arq in bin/g15-teclado bin/g15-modo-g bin/g15-ler-teclas comum/g15_teclas.py icone/g15-teclado.svg; do
+  [ -f "$SCRIPT_DIR/$arq" ] || falha "Arquivo $arq não encontrado. Rode o install.sh de dentro da pasta do projeto."
 done
 
 # ---------- 1. Notebook ----------
@@ -65,16 +66,16 @@ passo "Identificando o sistema"
 ok "${PRETTY_NAME:-Linux} · kernel $(uname -r) · ${XDG_CURRENT_DESKTOP:-ambiente desconhecido}"
 
 if command -v apt-get >/dev/null 2>&1; then
-  GERENCIADOR="apt";    PACOTES=(python3-usb git zenity libnotify-bin)
+  GERENCIADOR="apt";    PACOTES=(python3-usb python3-tk git zenity libnotify-bin)
 elif command -v dnf >/dev/null 2>&1; then
-  GERENCIADOR="dnf";    PACOTES=(python3-pyusb git zenity libnotify)
+  GERENCIADOR="dnf";    PACOTES=(python3-pyusb python3-tkinter git zenity libnotify)
 elif command -v pacman >/dev/null 2>&1; then
-  GERENCIADOR="pacman"; PACOTES=(python-pyusb git zenity libnotify)
+  GERENCIADOR="pacman"; PACOTES=(python-pyusb tk git zenity libnotify)
 elif command -v zypper >/dev/null 2>&1; then
-  GERENCIADOR="zypper"; PACOTES=(python3-pyusb git zenity libnotify-tools)
+  GERENCIADOR="zypper"; PACOTES=(python3-pyusb python3-tk git zenity libnotify-tools)
 else
   GERENCIADOR=""
-  aviso "Gerenciador de pacotes não reconhecido. Instale manualmente: python3 pyusb, git e zenity."
+  aviso "Gerenciador de pacotes não reconhecido. Instale manualmente: python3 pyusb, python3 tkinter, git e zenity."
 fi
 [ -n "$GERENCIADOR" ] && ok "Gerenciador de pacotes: $GERENCIADOR"
 
@@ -130,6 +131,7 @@ echo "  • criar uma regra de permissão (udev) para não pedir senha a cada us
 echo "  • reaplicar a cor quando o notebook voltar da suspensão"
 echo "  • criar o atalho 'Cor do Teclado' e aplicar a cor ao iniciar a sessão"
 echo "  • fazer a tecla G (F9 ou Fn+F9) ligar e desligar o Modo G"
+echo "  • criar o atalho 'Teclas na Tela', que mostra as teclas em tutoriais (começa desligado)"
 if [ "$SIM" -eq 0 ]; then
   read -r -p "Continuar? [S/n] " resp
   [[ "${resp:-S}" =~ ^[SsYy]$ ]] || { echo "Cancelado."; exit 0; }
@@ -203,11 +205,12 @@ Name[en]=Keyboard Color
 Comment=Escolhe a cor da luz do teclado do Dell G15
 Comment[en]=Pick the Dell G15 keyboard backlight color
 Exec=$BIN_DIR/g15-teclado
-Icon=input-keyboard
+Icon=$APP_DIR/icone.svg
 Terminal=false
 Categories=Utility;Settings;HardwareSettings;
 Keywords=teclado;keyboard;rgb;luz;backlight;g15;"
 
+install -m 644 "$SCRIPT_DIR/icone/g15-teclado.svg" "$APP_DIR/icone.svg"
 mkdir -p "$HOME/.local/share/applications" "$HOME/.config/autostart"
 echo "$LANCADOR" > "$HOME/.local/share/applications/g15-teclado.desktop"
 printf '%s\n' "$LANCADOR" | sed "s|^Exec=.*|Exec=$BIN_DIR/g15-teclado --auto|" \
@@ -281,7 +284,27 @@ else
 fi
 "$BIN_DIR/g15-modo-g" --status | sed 's/^/    /' || true
 
-# ---------- 11. Teste ----------
+# ---------- 11. Teclas na tela ----------
+passo "Instalando as teclas na tela (para gravar tutoriais)"
+install -m 755 "$SCRIPT_DIR/comum/g15_teclas.py" "$BIN_DIR/g15-teclas"
+# O leitor roda como administrador, então fica numa pasta que só o administrador altera.
+sudo install -D -o root -g root -m 755 "$SCRIPT_DIR/bin/g15-ler-teclas" "$LEITOR_TECLAS"
+cat > "$HOME/.local/share/applications/g15-teclas.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Teclas na Tela
+Name[en]=Show Keys on Screen
+Comment=Liga ou desliga a exibição das teclas apertadas, para gravar tutoriais
+Comment[en]=Toggle showing pressed keys on screen, for recording tutorials
+Exec=$BIN_DIR/g15-teclas
+Icon=$APP_DIR/icone.svg
+Terminal=false
+Categories=Utility;
+Keywords=teclas;atalhos;keys;screencast;obs;tutorial;g15;
+EOF
+ok "Menu de aplicativos: 'Teclas na Tela' (abra de novo para desligar)"
+
+# ---------- 12. Teste ----------
 passo "Acendendo o teclado"
 if "$BIN_DIR/g15-teclado" --auto; then
   ok "Teclado aceso!"
@@ -295,6 +318,7 @@ echo "${VD}Instalação concluída.${RS}"
 echo "  • Abra ${NG}Cor do Teclado${RS} no menu para escolher a cor"
 echo "  • No terminal: ${NG}g15-teclado --cor 0x00AAFF${RS}"
 echo "  • Desempenho máximo: tecla ${NG}G${RS} (F9 ou Fn+F9) ou ${NG}g15-modo-g${RS}"
+echo "  • Teclas na tela, para tutoriais: ${NG}Teclas na Tela${RS} no menu ou ${NG}g15-teclas${RS}"
 echo "  • Para remover: ${NG}bash uninstall.sh${RS}"
 echo
 echo "Feito por Gil Lemos · ${AZ}https://gillemosai.com${RS}"

@@ -10,6 +10,9 @@ teclado, então não precisa deixar nada rodando em segundo plano.
 A tecla G (Modo G) é opcional e fica no G15-ModoG.exe, um programa separado que
 roda em segundo plano. Este app só manda pedidos para ele.
 
+Mostrar as teclas na tela também é opcional: fica em ../comum/g15_teclas.py e só
+roda enquanto estiver ligado.
+
 Uso:
     python g15_teclado_windows.py                 -> abre a janela de cores
     python g15_teclado_windows.py --cor 0x00AAFF  -> aplica uma cor (0xRRGGBB)
@@ -17,6 +20,8 @@ Uso:
     python g15_teclado_windows.py --desligar      -> apaga a luz
     python g15_teclado_windows.py --modo-g alternar  -> liga/desliga o Modo G
                        (ou: ligar, desligar, status, instalar, desinstalar)
+    python g15_teclado_windows.py --teclas alternar  -> mostra as teclas na tela
+                       (ou: mostrar, tudo, parar)
     python g15_teclado_windows.py --diagnostico   -> testa os métodos de comunicação
     python g15_teclado_windows.py --metodo 2 --acender  -> força um método (1 a 4)
     python g15_teclado_windows.py --simular --cor 0xFF0000  -> só mostra os pacotes
@@ -27,6 +32,9 @@ import os
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "comum"))
+import g15_teclas  # noqa: E402
 
 VID = 0x187C
 PIDS = (0x0550, 0x0551)
@@ -316,8 +324,14 @@ def janela(metodo=None):
         except Exception as e:
             messagebox.showerror("Cor do Teclado", f"{type(e).__name__}: {e}")
 
+    # Sem isto, a barra de tarefas mostra o ícone do Python
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("gillemosai.G15Teclado")
     raiz = tk.Tk()
     raiz.title("Cor do Teclado — Dell G15")
+    icone = os.path.join(getattr(sys, "_MEIPASS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")),
+                         "icone", "g15-teclado.ico")
+    if os.path.isfile(icone):
+        raiz.iconbitmap(default=icone)
     raiz.resizable(False, False)
     tk.Label(raiz, text="Escolha a cor do teclado", font=("Segoe UI", 12, "bold")).grid(
         row=0, column=0, columnspan=5, padx=12, pady=(12, 6))
@@ -337,7 +351,8 @@ def janela(metodo=None):
         row=3, column=0, columnspan=3, pady=8)
     tk.Button(raiz, text="Desligar luz", width=24, command=lambda: aplica(0)).grid(
         row=3, column=2, columnspan=3, pady=8)
-    painel_modo_g(raiz).grid(row=4, column=0, columnspan=5, sticky="ew", padx=12, pady=(4, 12))
+    painel_modo_g(raiz).grid(row=4, column=0, columnspan=5, sticky="ew", padx=12, pady=(4, 6))
+    painel_teclas(raiz).grid(row=5, column=0, columnspan=5, sticky="ew", padx=12, pady=(4, 12))
     raiz.mainloop()
 
 
@@ -402,6 +417,38 @@ def painel_modo_g(raiz):
     return quadro
 
 
+def abrir_teclas():
+    """Abre as teclas na tela em outro processo, que continua se esta janela for fechada."""
+    comando = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
+    ambiente = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")  # o .exe abre uma cópia independente
+    subprocess.Popen(comando + ["--teclas", "mostrar"], env=ambiente, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def painel_teclas(raiz):
+    import tkinter as tk
+
+    quadro = tk.LabelFrame(raiz, text="Teclas na tela (para gravar tutoriais)", font=("Segoe UI", 10, "bold"),
+                           padx=10, pady=8)
+    quadro.columnconfigure(0, weight=1)
+    situacao = tk.Label(quadro, anchor="w", justify="left", wraplength=270)
+    situacao.grid(row=0, column=0, sticky="w")
+    botao = tk.Button(quadro, width=18)
+    botao.grid(row=0, column=1, sticky="e")
+
+    def atualizar():
+        if g15_teclas.aberto():
+            situacao.config(text="LIGADO. Arraste o quadro para mudar de lugar; botão direito mostra as opções.",
+                            fg="#c0341d")
+            botao.config(text="Parar de mostrar", command=g15_teclas.parar)
+        else:
+            situacao.config(text="Mostra atalhos como Ctrl+C. O que você digita não aparece.", fg="#333333")
+            botao.config(text="Mostrar as teclas", command=abrir_teclas)
+        raiz.after(400, atualizar)
+
+    atualizar()
+    return quadro
+
+
 def main():
     p = argparse.ArgumentParser(description="Cor do teclado do Dell G15 no Windows")
     p.add_argument("--cor", type=hex_cor, help="cor no formato 0xRRGGBB")
@@ -409,6 +456,8 @@ def main():
     p.add_argument("--desligar", action="store_true", help="apaga a luz")
     p.add_argument("--modo-g", choices=("alternar", "ligar", "desligar", "status", "instalar", "desinstalar"),
                    help="controla o Modo G (desempenho máximo)")
+    p.add_argument("--teclas", choices=("alternar", "mostrar", "tudo", "parar"),
+                   help="mostra na tela as teclas apertadas")
     p.add_argument("--diagnostico", action="store_true", help="testa os métodos de comunicação")
     p.add_argument("--metodo", type=int, choices=(1, 2, 3, 4), help="força um método de comunicação")
     p.add_argument("--simular", action="store_true", help="só imprime os pacotes, não envia")
@@ -416,6 +465,10 @@ def main():
 
     if a.modo_g:
         comando_modo_g(a.modo_g)
+        return
+
+    if a.teclas:
+        g15_teclas.main(["--" + a.teclas])
         return
 
     if a.diagnostico:

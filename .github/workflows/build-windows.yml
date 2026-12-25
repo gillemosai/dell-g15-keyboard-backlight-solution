@@ -26,7 +26,7 @@ jobs:
         run: cmd /c windows\compilar-modo-g.bat
 
       - name: Gerar o .exe (janela de cores, sem console, com o programa da tecla G dentro)
-        run: pyinstaller --onefile --noconsole --name G15-Teclado --add-data "windows/G15-ModoG.exe;." windows/g15_teclado_windows.py
+        run: pyinstaller --onefile --noconsole --name G15-Teclado --icon icone/g15-teclado.ico --add-data "icone/g15-teclado.ico;icone" --add-data "windows/G15-ModoG.exe;." --paths comum windows/g15_teclado_windows.py
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,66 @@
+#!/usr/bin/python3 -I
+"""
+g15-ler-teclas — lê os códigos das teclas para o g15-teclas mostrar na tela
+Projeto: https://github.com/gillemosai/dell-g15-keyboard-backlight-solution
+
+Roda como administrador (pkexec, com senha) só enquanto as teclas estão na tela.
+Escreve "código valor" na saída e mais nada: não grava em arquivo e não usa a rede.
+Sai sozinho quando o g15-teclas fecha.
+"""
+import os
+import select
+import struct
+import sys
+
+EVENTO = struct.Struct("llHHi")  # struct input_event do kernel
+EV_KEY, KEY_A = 1, 30
+
+
+def teclados():
+    """Dispositivos que têm a tecla A (deixa de fora mouse, botão de energia etc.)."""
+    for nome in os.listdir("/sys/class/input"):
+        if nome.startswith("event"):
+            try:
+                with open(f"/sys/class/input/{nome}/device/capabilities/key") as f:
+                    if int(f.read().split()[-1], 16) >> KEY_A & 1:
+                        yield f"/dev/input/{nome}"
+            except (OSError, ValueError, IndexError):
+                pass
+
+
+def main():
+    abertos = {}  # caminho -> descritor
+    print("pronto", flush=True)
+    while True:
+        for caminho in teclados():  # repete para achar teclados ligados depois
+            if caminho not in abertos:
+                try:
+                    abertos[caminho] = os.open(caminho, os.O_RDONLY | os.O_NONBLOCK)
+                except OSError:
+                    pass
+        prontos, _, _ = select.select([0, *abertos.values()], [], [], 3)
+        if 0 in prontos and not os.read(0, 1):
+            return  # o g15-teclas fechou
+        for caminho, fd in list(abertos.items()):
+            if fd not in prontos:
+                continue
+            try:
+                dados = os.read(fd, EVENTO.size * 64)
+            except BlockingIOError:
+                continue
+            except OSError:  # teclado desconectado
+                os.close(fd)
+                del abertos[caminho]
+                continue
+            for _, _, tipo, codigo, valor in EVENTO.iter_unpack(dados):
+                if tipo == EV_KEY:
+                    print(codigo, valor, flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (BrokenPipeError, KeyboardInterrupt):
+        os._exit(0)
+    except PermissionError as e:
+        sys.exit(str(e))

@@ -60,6 +60,7 @@ Testado no **Dell G15 5511** com **Windows 11**.
 | `python g15_teclado_windows.py --acender` | Liga em branco |
 | `python g15_teclado_windows.py --desligar` | Apaga a luz |
 | `python g15_teclado_windows.py --modo-g alternar` | Liga ou desliga o Modo G (também: `ligar`, `desligar`, `status`) |
+| `python g15_teclado_windows.py --teclas alternar` | Liga ou desliga as teclas na tela (também: `mostrar`, `tudo`, `parar`) |
 | `python g15_teclado_windows.py --diagnostico` | Testa a comunicação e mostra informações para relatar problemas |
 
 Para remover o atalho e a tecla G, use `desinstalar.bat`.
@@ -84,6 +85,21 @@ Aperte de novo e tudo volta como estava antes.
 
 > O botão aparece no `.exe` a partir da versão **1.1.0**. Se a sua versão for anterior, use a Opção 2.
 
+### 🎬 Teclas na tela (para gravar tutoriais)
+
+Mostra na tela os atalhos que você aperta, como **Ctrl + C** ou **Ctrl + Shift + Esc**, para aparecerem na gravação do OBS. Abra **Cor do Teclado** e clique em **Mostrar as teclas**. Para desligar, clique em **Parar de mostrar**.
+
+- 🔒 **Senhas não aparecem:** por padrão só entram atalhos e teclas especiais (F5, Enter, setas). O que você digita fica de fora
+- ⌨️ **Quer mostrar tudo?** Clique com o botão direito no quadro e marque a opção. Uma marca vermelha avisa que está ligado, e ela sempre volta desmarcada
+- 🖱️ **Arraste** o quadro para onde quiser: ele lembra o lugar
+- 👀 **Sempre dá para ver que está ligado:** sem teclas, fica uma marca pequena "● teclas"
+
+**No OBS,** use a fonte **Captura de tela**, que grava o quadro junto com o resto.
+
+> As teclas não são gravadas nem enviadas a lugar nenhum: existem só na memória, até sumirem da tela ([código](comum/g15_teclas.py)). O quadro não mostra teclas apertadas em programas abertos como administrador.
+
+> O botão aparece no `.exe` a partir da versão **1.2.0**.
+
 ## 🐧 Linux
 
 Um instalador que **identifica sozinho** o seu notebook, o sistema e o tipo de luz do teclado, e configura tudo:
@@ -94,6 +110,7 @@ Um instalador que **identifica sozinho** o seu notebook, o sistema e o tipo de l
 - 😴 **Reaplica a cor ao voltar da suspensão** — a causa mais comum do "apagou de novo"
 - 🔐 **Sem senha a cada uso**: cria uma regra de permissão só para o controlador do teclado
 - 🚀 **Tecla G (Modo G)**: F9 ou Fn+F9 liga e desliga o desempenho máximo, em sincronia com o menu do sistema
+- 🎬 **Teclas na tela**, para gravar tutoriais
 - 🩺 **Diagnóstico** com um comando, para relatar problemas
 - 🧹 **Desinstalador** que remove tudo o que foi criado
 
@@ -155,6 +172,14 @@ Aperte a tecla **G** para ligar e aperte de novo para voltar ao perfil anterior.
 - O Modo G aumenta o barulho das ventoinhas, a temperatura e o consumo. Use de preferência na tomada.
 
 > 🧪 **Recurso novo no Linux, ainda sem teste no notebook.** O G15 5511 está na lista do driver do kernel, mas [conte como foi](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues) no seu, com a saída de `g15-modo-g --status`.
+
+### 🎬 Teclas na tela no Linux
+
+Abra **Teclas na Tela** no menu (ou rode `g15-teclas`) para ligar, e abra de novo para desligar. Funciona como no [Windows](#-teclas-na-tela-para-gravar-tutoriais), inclusive sem mostrar o que você digita.
+
+Ele **pede a senha cada vez que você liga**. É de propósito: no Linux, liberar o teclado sem senha deixaria qualquer programa ler o que você digita. O [leitor](bin/g15-ler-teclas) só roda enquanto o quadro está na tela.
+
+> 🧪 **Recurso novo no Linux, ainda sem teste no notebook.** Se não funcionar, [abra uma issue](https://github.com/gillemosai/dell-g15-keyboard-backlight-solution/issues/new?template=relatar-problema.md).
 
 ### Desinstalar
 
@@ -286,6 +311,8 @@ bash install.sh
 ```
 
 It also makes the **G key** (F9 / Fn+F9) toggle **G-Mode**, in sync with the system power menu. This needs kernel 6.13+ (`alienware-wmi` driver) and has not been tested on real hardware yet, so reports are welcome.
+
+**Show keys on screen (Windows and Linux):** an optional overlay that shows the shortcuts you press, for recording tutorials with OBS (use a *Display Capture* source). Plain typing is hidden by default, so passwords do not show up. On Windows, click **Mostrar as teclas** in the app; on Linux, open **Show Keys on Screen** (not tested on real hardware yet).
 
 Keyboard backlight tested on the G15 5511 (`187c:0550`) on both Windows 11 and Linux. Other `187c:0550` models should work; `187c:0551` (G15 5530+) is not supported yet. Reports and PRs are welcome — the interface is in Portuguese, translations are a great first contribution.
 

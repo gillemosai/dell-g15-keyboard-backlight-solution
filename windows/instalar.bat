@@ -15,7 +15,8 @@ if errorlevel 1 goto erropip
 echo.
 echo [2/3] Criando o atalho "Cor do Teclado" na Area de Trabalho...
 set "ALVO=%~dp0g15_teclado_windows.py"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$py=(Get-Command pythonw -ErrorAction SilentlyContinue).Source; if(-not $py){$py=(Get-Command python).Source}; $q=[char]34; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Cor do Teclado.lnk'); $s.TargetPath=$py; $s.Arguments=$q+$env:ALVO+$q; $s.WorkingDirectory=(Split-Path $env:ALVO); $s.Save()"
+set "ICONE=%~dp0..\icone\g15-teclado.ico"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$py=(Get-Command pythonw -ErrorAction SilentlyContinue).Source; if(-not $py){$py=(Get-Command python).Source}; $q=[char]34; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Cor do Teclado.lnk'); $s.TargetPath=$py; $s.Arguments=$q+$env:ALVO+$q; $s.WorkingDirectory=(Split-Path $env:ALVO); if(Test-Path $env:ICONE){$s.IconLocation=(Resolve-Path $env:ICONE).Path}; $s.Save()"
 if errorlevel 1 goto erroatalho
 
 echo.
